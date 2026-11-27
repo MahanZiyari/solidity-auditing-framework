@@ -32,6 +32,7 @@ unified_payload_report.md
 # --- Editors and operating system ---
 .idea/
 .vscode/
+.agents/
 .DS_Store
 Thumbs.db
 desktop.ini
