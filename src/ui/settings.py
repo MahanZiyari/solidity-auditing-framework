@@ -149,12 +149,16 @@ def render_settings_screen() -> None:
     preset_cols = st.columns(len(PROVIDER_PRESETS))
     for idx, (name, config) in enumerate(PROVIDER_PRESETS.items()):
         with preset_cols[idx]:
-            if st.button(name, key=f"btn_preset_{name}", use_container_width=True):
+            if st.button(name, key=f"btn_preset_{name}", width="stretch"):
                 if config["base_url"]:
                     st.session_state["base_url"] = config["base_url"]
                 st.session_state["discovered_models"] = config["models"]
                 if config["models"]:
-                    st.session_state["phase2_model"] = config["models"][0]
+                    default_m = config["models"][0]
+                    st.session_state["phase2_model"] = default_m
+                    st.session_state["phase3_auditor_model"] = default_m
+                    st.session_state["phase3_expert_model"] = default_m
+                    st.session_state["phase4_critic_model"] = default_m
                 st.rerun()
 
     st.markdown("---")
@@ -190,7 +194,7 @@ def render_settings_screen() -> None:
 
     col_fetch, col_status = st.columns([2, 3])
     with col_fetch:
-        if st.button("🔄 Query Endpoint for Available Models", use_container_width=True):
+        if st.button("Query endpoint for available models", icon=":material/refresh:", width="stretch"):
             with st.spinner(f"Querying models from {st.session_state['base_url']}..."):
                 found_models = fetch_models_from_endpoint(
                     base_url=st.session_state["base_url"],
