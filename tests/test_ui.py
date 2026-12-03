@@ -1,14 +1,18 @@
 """
-Unit tests for Streamlit UI helpers, settings, and model discovery.
+Unit and AppTest UI verification tests for Streamlit Auditing Studio.
 """
+from pathlib import Path
 import unittest
 from unittest.mock import MagicMock, patch
 
+from streamlit.testing.v1 import AppTest
+
 from src.ui.settings import (
-    PROVIDER_PRESETS,
     fetch_models_from_endpoint,
     get_default_models_for_url,
 )
+
+APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
 class TestUISettings(unittest.TestCase):
@@ -52,14 +56,40 @@ class TestUISettings(unittest.TestCase):
     @patch("src.ui.settings.requests.get")
     def test_fetch_models_fallback_on_network_error(self, mock_get):
         mock_get.side_effect = Exception("Connection timeout")
-
-        # When endpoint fails, falls back to default provider list for deepseek
         models = fetch_models_from_endpoint(base_url="https://api.deepseek.com")
         self.assertIn("deepseek-chat", models)
 
     def test_empty_base_url_returns_empty_list(self):
         models = fetch_models_from_endpoint(base_url="")
         self.assertEqual(models, [])
+
+
+class TestStreamlitAppFlow(unittest.TestCase):
+    """Headless AppTest tests verifying Phases 1 -> 3 end-to-end inside Streamlit UI."""
+
+    def test_initial_render_no_exceptions(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=15).run()
+        self.assertFalse(at.exception)
+        self.assertEqual(at.title[0].value, "Solidity Multi-Agent Security Auditing Studio")
+
+    def test_run_phases_1_to_3_in_offline_mock_mode(self):
+        at = AppTest.from_file(APP_PATH, default_timeout=30).run()
+        self.assertFalse(at.exception)
+
+        # Enable offline mock mode in session_state and trigger full Phases 1 -> 3 run
+        at.session_state["use_mock"] = True
+        run_all_btn = [b for b in at.button if "Run Phases 1 -> 3" in b.label][0]
+        run_all_btn.click().run(timeout=30)
+
+        self.assertFalse(at.exception)
+        self.assertIn("phase1_payload", at.session_state)
+        self.assertIn("phase2_plan", at.session_state)
+        self.assertIn("phase3_result", at.session_state)
+
+        p3_res = at.session_state["phase3_result"]
+        self.assertEqual(p3_res["orchestrator"], "microsoft_agent_framework")
+        self.assertEqual(p3_res["total_steps_executed"], 3)
+        self.assertEqual(len(p3_res["candidate_findings"]), 3)
 
 
 if __name__ == "__main__":
